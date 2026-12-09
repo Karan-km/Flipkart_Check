@@ -16,18 +16,20 @@ Flow:
   3. Select the colour and storage if available, then click Buy Now
   4. Enter the phone number and click Continue
   5. Ask for the OTP in the terminal, enter it in the 6 boxes, click the button
-  6. Check the image after login, then open the account dropdown and click Logout
+  6. Check the call verification banner that appears after the OTP
+  7. Check the image after login, then open the account dropdown and click Logout
 
 Rule used for EVERY element:
-  - wait up to 10 seconds for the element to be visible
+  - wait up to 30 seconds for the element to be visible
   - if it is not found, scroll through the whole page looking for it
-  - if it is still not found, print "element not found" and stop
-  - once found, click it and wait 6 seconds before going to the next element
+  - if it is still not found, print "element not found" (the message, including
+    the 30 second wait, is saved in the CSV) and stop
+  - once found, click it and wait AFTER_CLICK_WAIT seconds before the next element
 
-Elements that are only CHECKED (OTP page, OTP box, image after login, account
-element in the header) are not clicked, because clicking them could change the
-page. They are still waited for 10 seconds, scrolled for, and followed by a
-6 second wait.
+Elements that are only CHECKED (OTP page, OTP box, call verification banner,
+image after login, account element in the header) are not clicked, because
+clicking them could change the page. They are still waited for 30 seconds,
+scrolled for, and followed by a short pause.
 
 Install:  pip install selenium
 (Selenium 4.6+ downloads the Chrome driver automatically.)
@@ -60,16 +62,16 @@ from selenium.webdriver.support.ui import WebDriverWait
 URL = "https://www.flipkart.com/"
 PHONE_NUMBER = "7020996734"
 
-WAIT_SECONDS = 60        # how long to wait for an element before scrolling
-AFTER_CLICK_WAIT = 60     # pause after every click / check, before the next element
-OTP_BOX_PAUSE =2.0     # short pause between the 6 OTP digit boxes
+WAIT_SECONDS = 30        # how long to wait for an element before scrolling
+AFTER_CLICK_WAIT = 6     # pause after every click / check, before the next element
+OTP_BOX_PAUSE = 2.0      # short pause between the 6 OTP digit boxes
 MAX_SCROLLS = 60         # maximum scroll steps when looking through the page
 SCROLL_PAUSE = 2.0       # pause after each scroll step (slow, so you can watch it)
 SCROLL_STEP = 0.4        # how far each scroll step goes (0.4 = 40% of the screen height)
 SMOOTH_SCROLL_TIME = 1.5 # time given to a smooth scroll to finish before continuing
 
 RUN_INTERVAL_SECONDS = 30  # wait between the END of one run and the START of the next
-MAX_RUNS = 5# 0 = repeat until you press Ctrl+C
+MAX_RUNS = 5               # 0 = repeat until you press Ctrl+C
 CSV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "flipkart_history.csv")
 
 # ----------------------------------------------------------------------------
@@ -123,6 +125,9 @@ OTP_BOX_XPATHS = [
 ]
 OTP_VERIFY_BTN_XPATH = '/html/body/div[1]/div/div[4]/div/main/div/div/div[2]/div/button'
 
+# Banner that appears after the OTP is entered: call verification (heading)
+CALL_VERIFY_XPATH = '/html/body/div[1]/div/div[4]/div/main/div/div/div[1]/div/div/h2'
+
 # Page after login: image to check
 AFTER_LOGIN_IMG_XPATH = (
     '/html/body/div[1]/div/div[1]/div/div/div/div/div/div/div/div/div/div[2]/div/div[1]'
@@ -134,14 +139,20 @@ HEADER_ACCOUNT_XPATH = (
     '/html/body/div[1]/div/div[1]/div/div/div/div/div/div/div/div/div/div[1]/div/div'
     '/header/div[3]/div[2]/div/div/div/div/a'
 )
-HEADER_ARROW_XPATH = (
+HEADER_ARROW_XPATHS = [
     '/html/body/div[1]/div/div[1]/div/div/div/div/div/div/div/div/div/div[1]/div/div'
-    '/header/div[3]/div[3]/div/div/div/div/img'
-)
+    '/header/div[3]/div[3]/div/div/div/div/img',
+    '//*[@id="container"]/div/div[1]/div/div/div/div/div[1]/div/div/div/div/div[1]/div/div'
+    '/header/div[3]/div[2]/div/div/div/div/img',
+]
 LOGOUT_BTN_XPATH = (
     '/html/body/div[1]/div/div[1]/div/div/div/div/div[1]/div/div/div/div/div[1]/div/div'
     '/header/div[3]/div[2]/div/div/div/ul/a[11]/li/div/div/div'
 )
+LOGOUT_XPATHS = [
+    LOGOUT_BTN_XPATH,
+    '//a[.//li[normalize-space()="Logout"] or normalize-space()="Logout"]',
+]
 
 
 # ----------------------------------------------------------------------------
@@ -208,11 +219,11 @@ def scroll_to_find(driver, xpaths):
 
 
 def find_element(driver, xpaths, label):
-    """Wait up to 10 seconds. If not found, scroll through the whole page.
+    """Wait up to WAIT_SECONDS (30). If not found, scroll through the whole page.
     Returns a visible element, or None (after printing 'element not found')."""
     xpaths = as_list(xpaths)
 
-    # 1) wait up to 10 seconds
+    # 1) wait up to 30 seconds
     try:
         element = WebDriverWait(driver, WAIT_SECONDS).until(
             lambda d: first_visible(d, xpaths)
@@ -225,14 +236,14 @@ def find_element(driver, xpaths, label):
     # 2) scroll through the whole page
     element = scroll_to_find(driver, xpaths)
     if element is None:
-        print(f"ERROR: element not found - {label}")
+        print(f"ERROR: element not found - {label} (waited {WAIT_SECONDS}s and scrolled the whole page)")
         return None
 
     center_on_screen(driver, element)
     try:
         WebDriverWait(driver, WAIT_SECONDS).until(EC.visibility_of(element))
     except (TimeoutException, StaleElementReferenceException):
-        print(f"ERROR: element not found - {label} is on the page but not visible.")
+        print(f"ERROR: element not found - {label} is on the page but not visible after {WAIT_SECONDS}s.")
         return None
     return element
 
@@ -242,7 +253,7 @@ def click_element(driver, element, label, wait_after=AFTER_CLICK_WAIT):
     try:
         WebDriverWait(driver, WAIT_SECONDS).until(lambda d: element.is_enabled())
     except (TimeoutException, StaleElementReferenceException):
-        print(f"ERROR: {label} is not clickable.")
+        print(f"ERROR: {label} is not clickable after {WAIT_SECONDS}s.")
         return False
 
     try:
@@ -255,7 +266,7 @@ def click_element(driver, element, label, wait_after=AFTER_CLICK_WAIT):
 
 
 def find_and_click(driver, xpaths, label, wait_after=AFTER_CLICK_WAIT):
-    """Find an element (10s wait + page scroll), click it, wait 6 seconds.
+    """Find an element (30s wait + page scroll), click it, then wait.
     Returns the element, or None."""
     element = find_element(driver, xpaths, label)
     if element is None:
@@ -266,7 +277,7 @@ def find_and_click(driver, xpaths, label, wait_after=AFTER_CLICK_WAIT):
 
 
 def find_only(driver, xpaths, label):
-    """Find an element (10s wait + page scroll) without clicking it, wait 6 seconds.
+    """Find an element (30s wait + page scroll) without clicking it, then wait.
     Returns the element, or None."""
     element = find_element(driver, xpaths, label)
     if element is None:
@@ -321,7 +332,7 @@ def step_click_device_image(driver):
             lambda d: d.current_url != url_before or len(d.window_handles) > len(handles_before)
         )
     except TimeoutException:
-        print("ERROR: clicked, but the Device Details page did not open.")
+        print(f"ERROR: clicked, but the Device Details page did not open within {WAIT_SECONDS}s.")
         return False
 
     print(f"SUCCESS: Device Details page opened. Title: {driver.title}")
@@ -442,16 +453,31 @@ def step_enter_otp(driver):
     if find_and_click(driver, OTP_VERIFY_BTN_XPATH, "the button after the OTP") is None:
         return False
 
-    # 7) the OTP page should be gone if the OTP was accepted
+    # 7) the OTP page should be gone, OR the call verification banner should
+    #    be showing, if the OTP was accepted
+    def otp_accepted(d):
+        if first_visible(d, [CALL_VERIFY_XPATH]):
+            return True
+        return not first_visible(d, [OTP_PAGE_XPATH])
+
     try:
-        WebDriverWait(driver, WAIT_SECONDS).until(
-            EC.invisibility_of_element_located((By.XPATH, OTP_PAGE_XPATH))
-        )
+        WebDriverWait(driver, WAIT_SECONDS).until(otp_accepted)
     except TimeoutException:
-        print("WARNING: the OTP page is still visible. The OTP may be wrong or expired.")
+        print(f"WARNING: the OTP page is still visible after {WAIT_SECONDS}s. The OTP may be wrong or expired.")
         return False
 
     print("SUCCESS: OTP accepted.")
+    return True
+
+
+def step_call_verification(driver):
+    """After the OTP, Flipkart shows a call verification banner. Check it
+    (waits 30s, scrolls if needed) and save its text in the CSV."""
+    banner = find_only(driver, CALL_VERIFY_XPATH, "the call verification banner")
+    if banner is None:
+        return False
+    text = banner.text.strip().replace("\n", " | ")
+    print(f'SUCCESS: call verification banner is visible. Text: "{text}"')
     return True
 
 
@@ -464,30 +490,24 @@ def step_logout(driver):
     time.sleep(SMOOTH_SCROLL_TIME)
 
     # 1) the account element in the header must be visible (checked, not clicked)
-    account = find_only(driver, HEADER_ACCOUNT_XPATH, "the account element in the header")
-    if account is None:
+    if find_only(driver, HEADER_ACCOUNT_XPATH, "the account element in the header") is None:
         return False
 
-    arrow = wait.until(EC.element_to_be_clickable((
-    By.XPATH,
-    '//*[@id="container"]/div/div[1]/div/div/div/div/div[1]/div/div/div/div/div[1]/div/div/header/div[3]/div[2]/div/div/div/div/img'
-     )))
-    arrow.click()
+    # 2) open the account dropdown
+    if find_and_click(driver, HEADER_ARROW_XPATHS, "the account dropdown arrow") is None:
+        return False
 
-# Click Logout by its visible text
-    logout = wait.until(EC.element_to_be_clickable((
-    By.XPATH,
-    '//a[.//li[normalize-space()="Logout"] or normalize-space()="Logout"]'
-    )))
-    logout.click()
+    # 3) click Logout
+    if find_and_click(driver, LOGOUT_XPATHS, "Logout") is None:
+        return False
 
     # the Logout item should be gone after the click
     try:
         WebDriverWait(driver, WAIT_SECONDS).until(
-            EC.invisibility_of_element_located((By.XPATH, LOGOUT_BTN_XPATH))
+            lambda d: not first_visible(d, LOGOUT_XPATHS)
         )
     except TimeoutException:
-        print("WARNING: the Logout button is still visible. The logout may not have worked.")
+        print(f"WARNING: the Logout button is still visible after {WAIT_SECONDS}s. The logout may not have worked.")
         return False
 
     print("SUCCESS: logged out.")
@@ -495,8 +515,6 @@ def step_logout(driver):
 
 
 # (page name, step name, function). The page name is what goes into the CSV.
-# The 7 pages: Dashboard, Mobiles, Apple products, Details, Login,
-# Otp confirmation, Logout.
 STEPS = [
     ("Dashboard page", "Click Mobiles", step_open_mobiles),
     ("Mobiles page", "Click the Apple product", step_click_apple),
@@ -507,6 +525,7 @@ STEPS = [
     ("Login page", "Enter the phone number", step_enter_phone),
     ("Login page", "Click Continue", step_click_continue),
     ("Otp confirmation page", "Enter the OTP", step_enter_otp),
+    ("Call verification page", "Check the call verification banner", step_call_verification),
     ("Logout page", "Check the image after login", step_check_after_login_image),
     ("Logout page", "Log out", step_logout),
 ]
@@ -589,7 +608,7 @@ def run_once(run_number):
 
     stopped = False
     try:
-        for index, (page, name, step) in enumerate(STEPS):
+        for page, name, step in STEPS:
             if stopped:
                 log_row(run_number, page, name, "SKIPPED", "an earlier step failed")
                 continue
