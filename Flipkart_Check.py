@@ -64,6 +64,7 @@ PHONE_NUMBER = "7020996734"
 
 WAIT_SECONDS = 30        # how long to wait for an element before scrolling
 AFTER_CLICK_WAIT = 6     # pause after every click / check, before the next element
+CALL_VERIFY_WAIT_SECONDS = 180  # how long to wait for you to verify the call manually
 OTP_BOX_PAUSE = 2.0      # short pause between the 6 OTP digit boxes
 MAX_SCROLLS = 60         # maximum scroll steps when looking through the page
 SCROLL_PAUSE = 2.0       # pause after each scroll step (slow, so you can watch it)
@@ -478,6 +479,23 @@ def step_call_verification(driver):
         return False
     text = banner.text.strip().replace("\n", " | ")
     print(f'SUCCESS: call verification banner is visible. Text: "{text}"')
+
+    # You verify the call by yourself. Wait here until the banner goes away.
+    print(f">>> Please complete the call verification yourself now. "
+          f"Waiting up to {CALL_VERIFY_WAIT_SECONDS}s...")
+    started = time.time()
+    try:
+        WebDriverWait(driver, CALL_VERIFY_WAIT_SECONDS, poll_frequency=2).until(
+            lambda d: not first_visible(d, [CALL_VERIFY_XPATH])
+        )
+    except TimeoutException:
+        print(f"ERROR: call verification was not completed within {CALL_VERIFY_WAIT_SECONDS}s "
+              f"(banner still visible).")
+        return False
+
+    waited = int(time.time() - started)
+    print(f"SUCCESS: call verification completed manually (took about {waited}s).")
+    time.sleep(AFTER_CLICK_WAIT)
     return True
 
 
