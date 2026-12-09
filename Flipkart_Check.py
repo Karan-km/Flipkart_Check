@@ -103,11 +103,13 @@ COLOUR_XPATH = (
     '/div[2]/div/div/div/div[1]/div/div[2]/div/div[2]/div/div/div/div/div/div/div/div[2]'
     '/div/div/div/div[2]/div[2]/div/div/div/a/div/div[2]'
 )
-STORAGE_XPATH = (
-    '/html/body/div[1]/div/div[1]/div/div/div/div/div/div/div/div/div/div/div[2]/div'
-    '/div[2]/div/div/div/div[1]/div/div[2]/div/div[3]/div/div/div/div/div/div/div/div[2]'
-    '/div/div[1]/div/div[2]/div[2]/div/div/div/a/div[5]'
-)
+STORAGE_SIZE = "128 GB"   # the storage option to select
+# Finds the storage tile by its text instead of its position, so it always picks 128 GB
+STORAGE_XPATH = [
+    '//a[.//div[normalize-space(text())="128 GB"]]',
+    '//a[.//div[normalize-space(text())="128GB"]]',
+    '//a[.//*[normalize-space(text())="128 GB"]]',
+]
 BUY_NOW_XPATH = (
     '//*[@id="slot-list-container"]/div/div[2]/div/div/div/div[1]/div/div[2]/div/div[16]'
     '/div/div/div/div/div/div/div/div/div'
@@ -376,7 +378,7 @@ def step_select_colour(driver):
 
 
 def step_select_storage(driver):
-    return select_option(driver, STORAGE_XPATH, "Storage")
+    return select_option(driver, STORAGE_XPATH, f"Storage ({STORAGE_SIZE})")
 
 
 def step_buy_now(driver):
