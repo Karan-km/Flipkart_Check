@@ -61,7 +61,7 @@ URL = "https://www.flipkart.com/"
 PHONE_NUMBER = "7020996734"
 
 WAIT_SECONDS = 60        # how long to wait for an element before scrolling
-AFTER_CLICK_WAIT = 30     # pause after every click / check, before the next element
+AFTER_CLICK_WAIT = 60     # pause after every click / check, before the next element
 OTP_BOX_PAUSE =2.0     # short pause between the 6 OTP digit boxes
 MAX_SCROLLS = 60         # maximum scroll steps when looking through the page
 SCROLL_PAUSE = 2.0       # pause after each scroll step (slow, so you can watch it)
@@ -69,7 +69,7 @@ SCROLL_STEP = 0.4        # how far each scroll step goes (0.4 = 40% of the scree
 SMOOTH_SCROLL_TIME = 1.5 # time given to a smooth scroll to finish before continuing
 
 RUN_INTERVAL_SECONDS = 30  # wait between the END of one run and the START of the next
-MAX_RUNS = 0               # 0 = repeat until you press Ctrl+C
+MAX_RUNS = 5# 0 = repeat until you press Ctrl+C
 CSV_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "flipkart_history.csv")
 
 # ----------------------------------------------------------------------------
